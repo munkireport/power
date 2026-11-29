@@ -107,14 +107,14 @@
                      $('td:eq(3)', nRow).text(columnvar);
                 }
 
-                // sleep
+                // sleep (Never = warning)
                 var columnvar=$('td:eq(4)', nRow).text();
                 if(columnvar == "") {
                      $('td:eq(4)', nRow).text('');
                 } else if(columnvar == "1") {
                      $('td:eq(4)', nRow).text(columnvar+' '+i18n.t('power.minute'));
                 } else if(columnvar == "0") {
-                     $('td:eq(4)', nRow).text(i18n.t('power.never'));
+                     $('td:eq(4)', nRow).html('<span class="label label-warning">'+i18n.t('power.never')+'</span>');
                 } else{
                      $('td:eq(4)', nRow).text(columnvar+' '+i18n.t('power.minutes'));
                 }
@@ -143,11 +143,19 @@
                      $('td:eq(6)', nRow).text(columnvar+' '+i18n.t('power.minutes'));
                 }
 
+                // Yes/No helper: severity classes where it matters
+                var ynLabel = function(v, yesClass, noClass) {
+                    if (v === '1') {
+                        return '<span class="label label-' + yesClass + '">' + i18n.t('yes') + '</span>';
+                    }
+                    if (v === '0') {
+                        return '<span class="label label-' + (noClass || 'default') + '">' + i18n.t('no') + '</span>';
+                    }
+                    return '';
+                };
+
                 // powernap
-                var columnvar=$('td:eq(7)', nRow).text();
-                columnvar = columnvar == '1' ? i18n.t('yes') :
-                (columnvar == '0' ? i18n.t('no') : '')
-                $('td:eq(7)', nRow).text(columnvar)
+                $('td:eq(7)', nRow).html(ynLabel($('td:eq(7)', nRow).text(), 'info', 'default'));
 
                 // hibernate mode
                 var columnvar=$('td:eq(8)', nRow).text();
@@ -160,14 +168,11 @@
                 } else if(columnvar == "") {
                      $('td:eq(8)', nRow).text('');
                 } else{
-                     $('td:eq(8)', nRow).columnvar;
+                     $('td:eq(8)', nRow).text(columnvar);
                 }
 
                 // standby
-                var columnvar=$('td:eq(9)', nRow).text();
-                columnvar = columnvar == '1' ? i18n.t('yes') :
-                (columnvar == '0' ? i18n.t('no') : '')
-                $('td:eq(9)', nRow).text(columnvar)
+                $('td:eq(9)', nRow).html(ynLabel($('td:eq(9)', nRow).text(), 'info', 'default'));
 
                 // standby delay
                 var columnvar=$('td:eq(10)', nRow).text();
@@ -181,29 +186,17 @@
                      $('td:eq(10)', nRow).text(columnvar+' '+i18n.t('power.seconds'));
                 }
 
-                // womp
-                var columnvar=$('td:eq(11)', nRow).text();
-                columnvar = columnvar == '1' ? i18n.t('yes') :
-                (columnvar == '0' ? i18n.t('no') : '')
-                $('td:eq(11)', nRow).text(columnvar)
+                // womp (wake on magic packet — setting, not assertion)
+                $('td:eq(11)', nRow).html(ynLabel($('td:eq(11)', nRow).text(), 'info', 'default'));
 
                 // network over sleep
-                var columnvar=$('td:eq(12)', nRow).text();
-                columnvar = columnvar == '1' ? i18n.t('yes') :
-                (columnvar == '0' ? i18n.t('no') : '')
-                $('td:eq(12)', nRow).text(columnvar)
+                $('td:eq(12)', nRow).html(ynLabel($('td:eq(12)', nRow).text(), 'info', 'default'));
 
                 // tty keep awake
-                var columnvar=$('td:eq(13)', nRow).text();
-                columnvar = columnvar == '1' ? i18n.t('yes') :
-                (columnvar == '0' ? i18n.t('no') : '')
-                $('td:eq(13)', nRow).text(columnvar)
+                $('td:eq(13)', nRow).html(ynLabel($('td:eq(13)', nRow).text(), 'info', 'default'));
 
                 // sms
-                var columnvar=$('td:eq(14)', nRow).text();
-                columnvar = columnvar == '1' ? i18n.t('yes') :
-                (columnvar == '0' ? i18n.t('no') : '')
-                $('td:eq(14)', nRow).text(columnvar)
+                $('td:eq(14)', nRow).html(ynLabel($('td:eq(14)', nRow).text(), 'info', 'default'));
 
                 // gpu switch
                 var columnvar=$('td:eq(15)', nRow).text();
@@ -218,40 +211,22 @@
                 }
 
                 // auto power off
-                var columnvar=$('td:eq(16)', nRow).text();
-                columnvar = columnvar == '1' ? i18n.t('yes') :
-                (columnvar == '0' ? i18n.t('no') : '')
-                $('td:eq(16)', nRow).text(columnvar)
+                $('td:eq(16)', nRow).html(ynLabel($('td:eq(16)', nRow).text(), 'info', 'default'));
 
                 // auto restart
-                var columnvar=$('td:eq(17)', nRow).text();
-                columnvar = columnvar == '1' ? i18n.t('yes') :
-                (columnvar == '0' ? i18n.t('no') : '')
-                $('td:eq(17)', nRow).text(columnvar)
+                $('td:eq(17)', nRow).html(ynLabel($('td:eq(17)', nRow).text(), 'info', 'default'));
 
                 // ac wake
-                var columnvar=$('td:eq(18)', nRow).text();
-                columnvar = columnvar == '1' ? i18n.t('yes') :
-                (columnvar == '0' ? i18n.t('no') : '')
-                $('td:eq(18)', nRow).text(columnvar)
+                $('td:eq(18)', nRow).html(ynLabel($('td:eq(18)', nRow).text(), 'info', 'default'));
 
                 // lid wake
-                var columnvar=$('td:eq(19)', nRow).text();
-                columnvar = columnvar == '1' ? i18n.t('yes') :
-                (columnvar == '0' ? i18n.t('no') : '')
-                $('td:eq(19)', nRow).text(columnvar)
+                $('td:eq(19)', nRow).html(ynLabel($('td:eq(19)', nRow).text(), 'info', 'default'));
 
-                // sleep on power buton
-                var columnvar=$('td:eq(20)', nRow).text();
-                columnvar = columnvar == '1' ? i18n.t('yes') :
-                (columnvar == '0' ? i18n.t('no') : '')
-                $('td:eq(20)', nRow).text(columnvar)
+                // sleep on power button
+                $('td:eq(20)', nRow).html(ynLabel($('td:eq(20)', nRow).text(), 'info', 'default'));
 
-                // destroy filevault keys
-                var columnvar=$('td:eq(21)', nRow).text();
-                columnvar = columnvar == '1' ? i18n.t('yes') :
-                (columnvar == '0' ? i18n.t('no') : '')
-                $('td:eq(21)', nRow).text(columnvar)
+                // destroy filevault keys: Yes=hardening (success), No=keys kept in RAM (warning)
+                $('td:eq(21)', nRow).html(ynLabel($('td:eq(21)', nRow).text(), 'success', 'warning'));
 
             }
         });

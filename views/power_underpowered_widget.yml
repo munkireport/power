@@ -1,0 +1,24 @@
+type: button
+widget_id: power-underpowered-widget
+api_url: /module/power/get_underpowered_stats
+i18n_title: power.widget.underpowered_title
+i18n_tooltip: power.tooltips.underpowered
+listing_link: /show/listing/power/batteries
+icon: fa-exclamation-triangle
+i18n_empty_result: power.widget.no_underpowered
+buttons:
+  - label: underpowered
+    i18n_label: power.underpowered
+    class: btn-danger
+    search_component: underpowered_yes
+    hide_when_zero: true
+  - label: reduced
+    i18n_label: power.reduced
+    class: btn-warning
+    search_component: underpowered_reduced
+    hide_when_zero: true
+  - label: sufficient
+    i18n_label: power.sufficient
+    class: btn-success
+    search_component: underpowered_no
+    hide_when_zero: true

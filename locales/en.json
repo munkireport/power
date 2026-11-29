@@ -11,6 +11,12 @@
     "adapter_current": "Adapter Current",
     "adapter_voltage": "Adapter Voltage",
     "adapter_wattage": "Adapter Wattage",
+    "required_adapter_wattage": "Required Wattage",
+    "adapter_adequacy": "Adapter Adequacy",
+    "underpowered": "Underpowered",
+    "reduced": "Reduced",
+    "sufficient": "Sufficient",
+    "no_adapter_connected": "No adapter connected",
     "amperage": "Amperage",
     "amps": "Amps",
     "applepushservicetask": "Apple Push Service Task",
@@ -102,7 +108,7 @@
     "preventsystemsleep": "Prevent System Sleep",
     "preventuseridledisplaysleep": "Prevent User Idle Display Sleep",
     "preventuseridlesystemsleep": "Prevent User Idle System Sleep",
-    "report": "Power Report",
+    "report": "Battery & Power Report",
     "safe_sleep": "Safe Sleep",
     "schedule": "Repeating Scheduled Events",
     "second": "second",
@@ -135,7 +141,10 @@
         "battery": "Battery",
         "health": {
             "title": "Battery Health",
-            "tooltip": "Battery health status listing"
+            "tooltip": "Battery health status listing",
+            "danger": "< 80%",
+            "warning": "80–89%",
+            "success": "≥ 90%"
         },
         "missing": "Missing",
         "nobattery": "No Battery",
@@ -149,8 +158,24 @@
         "fair": "Fair",
         "unknown": "Unknown",
         "title": "Battery Condition",
-        "tooltip": "Battery condition listing"
+        "tooltip": "Battery condition listing",
+        "underpowered_title": "Power Adapter Adequacy",
+        "underpowered_tooltip": "Macs with insufficient power adapters",
+        "underpowered_total": "Underpowered",
+        "underpowered_with_adapter": "With Adapter",
+        "underpowered_no_adapter": "No Adapter",
+        "view_all_underpowered": "View All Underpowered",
+        "no_underpowered": "All Macs properly powered!"
     },
     "womp": "Wake-on-Magic-Packet",
-    "womp_short": "WoMP"
+    "womp_short": "WoMP",
+    "power_options": "Power Options",
+    "yes": "Yes",
+    "no": "No",
+    "tooltips": {
+        "adapter_wattage": "Power adapter wattage and client count.",
+        "battery_condition": "Battery condition: red poor, yellow fair, green good.",
+        "battery_health": "Battery health: red <80%, yellow 80–89%, green ≥90%.",
+        "underpowered": "Adapter: red underpowered, orange reduced (charges, not full/fast), green sufficient."
+    }
 }
