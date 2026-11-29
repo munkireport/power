@@ -65,6 +65,9 @@ class Power_model extends \Model
         $this->rs['dark_wake_count'] = 0;
         $this->rs['user_wake_count'] = 0;
         $this->rs['wattage'] = 0;
+        $this->rs['required_wattage'] = null;
+        // 0 sufficient, 1 underpowered, 2 reduced — PDO binds PHP false as '', which MariaDB rejects for tinyint
+        $this->rs['underpowered'] = 0;
         $this->rs['backgroundtask'] = 0;
         $this->rs['applepushservicetask'] = 0;
         $this->rs['userisactive'] = 0;
@@ -185,7 +188,7 @@ class Power_model extends \Model
      * Process xml
      *
      *
-     * @param Array $data Client data
+     * @param string $data XML data string
      **/
     private function _process_xml($data)
     {
@@ -371,5 +374,259 @@ class Power_model extends \Model
         if(!is_null($this->condition)){
             $this->condition = str_replace(array('Normal','ServiceBattery','Service Battery','ReplaceSoon','Replace Soon','ReplaceNow','Replace Now'),array('Good','Service','Service','Fair','Fair','Poor','Poor'), $this->condition);
         }
+
+        // Calculate and store required adapter wattage based on machine model
+        $this->_set_required_wattage();
+    }
+
+    /**
+     * Set required adapter wattage based on machine model description
+     *
+     **/
+    private function _set_required_wattage()
+    {
+        try {
+            $machine = \Machine_model::select('machine_desc', 'machine_model', 'cpu', 'number_processors')
+                ->where('serial_number', $this->serial_number)
+                ->first();
+
+            $required = $this->lookup_required_wattage(
+                $machine ? $machine->machine_desc : null,
+                $machine ? $machine->machine_model : null,
+                $machine ? $machine->cpu : null,
+                $machine ? $machine->number_processors : null
+            );
+
+            if ($required) {
+                $this->required_wattage = $required;
+                $this->_calculate_underpowered();
+                return;
+            }
+
+            $this->required_wattage = null;
+            $this->underpowered = 0;
+
+        } catch (\Throwable $th) {
+            error_log("Error setting required wattage for serial {$this->serial_number}: " . $th->getMessage());
+            $this->required_wattage = null;
+            $this->underpowered = 0;
+        }
+    }
+
+    /**
+     * Required adapter watts from adapter_requirements.yml.
+     * Prefers machine_model, then cpu (M4 vs M4 Pro vs M4 Max), then marketing name.
+     */
+    public function lookup_required_wattage($machine_desc, $machine_model = null, $cpu = null, $cores = null)
+    {
+        if (! $machine_desc && ! $machine_model && ! $cpu) {
+            return null;
+        }
+
+        $mapping_file = dirname(__FILE__) . '/adapter_requirements.yml';
+        if (! is_readable($mapping_file)) {
+            return null;
+        }
+
+        $yaml = file_get_contents($mapping_file);
+        if ($yaml === false || $yaml === '') {
+            return null;
+        }
+
+        $data = \Symfony\Component\Yaml\Yaml::parse($yaml);
+        if (! is_array($data)) {
+            return null;
+        }
+
+        $cores = is_numeric($cores) ? (int) $cores : null;
+
+        if ($machine_model) {
+            foreach ($data as $value) {
+                if (! $this->_entry_has_model($value, $machine_model)) {
+                    continue;
+                }
+                $wattage = $this->_entry_wattage($value, $machine_model, $cpu, $cores);
+                if ($wattage) {
+                    return $wattage;
+                }
+                // Core-split SKU matched this model but cores/cpu were incomplete —
+                // do not fall through to a later flat alias (e.g. always-96W).
+                if (isset($value['variants']) && is_array($value['variants'])
+                    && $this->_variants_cover_model($value['variants'], $machine_model)) {
+                    return null;
+                }
+            }
+        }
+
+        if ($machine_desc && isset($data[$machine_desc]) && is_array($data[$machine_desc])) {
+            return $this->_entry_wattage($data[$machine_desc], $machine_model, $cpu, $cores);
+        }
+
+        return null;
+    }
+
+    /**
+     * Wattage for one YAML entry. Core-split SKUs (e.g. 14-inch M1 Pro 8 vs 10)
+     * do not fall back to the generic value when cores are unknown.
+     */
+    private function _entry_wattage($value, $machine_model, $cpu, $cores)
+    {
+        if (! is_array($value)) {
+            return null;
+        }
+
+        if (isset($value['variants']) && is_array($value['variants'])) {
+            $from_variant = $this->_variant_wattage($value['variants'], $machine_model, $cpu, $cores);
+            if ($from_variant) {
+                return $from_variant;
+            }
+            if ($this->_variants_cover_model($value['variants'], $machine_model)) {
+                return null;
+            }
+        }
+
+        if (isset($value['required_wattage'])) {
+            return (int) $value['required_wattage'];
+        }
+
+        return null;
+    }
+
+    private function _variants_cover_model($variants, $machine_model)
+    {
+        if (! $machine_model) {
+            return false;
+        }
+        foreach ($variants as $variant) {
+            if (is_array($variant) && isset($variant['model']) && $variant['model'] === $machine_model) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private function _entry_has_model($value, $machine_model)
+    {
+        if (! is_array($value)) {
+            return false;
+        }
+        if (isset($value['machine_models']) && is_array($value['machine_models'])) {
+            return in_array($machine_model, $value['machine_models'], true);
+        }
+        return isset($value['machine_model']) && $value['machine_model'] === $machine_model;
+    }
+
+    private function _chip_key($cpu)
+    {
+        if (! is_string($cpu) || $cpu === '') {
+            return null;
+        }
+        $s = strtolower($cpu);
+        foreach ([
+            'm5 max', 'm5 pro', 'm4 max', 'm4 pro', 'm3 ultra', 'm3 max', 'm3 pro',
+            'm2 ultra', 'm2 max', 'm2 pro', 'm1 ultra', 'm1 max', 'm1 pro', 'a18 pro',
+            'm5', 'm4', 'm3', 'm2', 'm1',
+        ] as $chip) {
+            if (preg_match('/\b' . preg_quote($chip, '/') . '\b/', $s)) {
+                return $chip;
+            }
+        }
+        return null;
+    }
+
+    private function _variant_wattage($variants, $machine_model, $cpu, $cores)
+    {
+        $cpu_key = $this->_chip_key($cpu);
+        $best = null;
+
+        foreach ($variants as $variant) {
+            if (! is_array($variant) || ! isset($variant['required_wattage'])) {
+                continue;
+            }
+
+            if (isset($variant['model']) && $variant['model'] !== $machine_model) {
+                continue;
+            }
+
+            $variant_cpu = isset($variant['cpu']) ? $this->_chip_key($variant['cpu']) : null;
+            if ($variant_cpu && $cpu_key && $variant_cpu !== $cpu_key) {
+                continue;
+            }
+
+            if ((isset($variant['min_cores']) || isset($variant['max_cores'])) && $cores === null) {
+                continue;
+            }
+            if (isset($variant['min_cores']) && $cores < (int) $variant['min_cores']) {
+                continue;
+            }
+            if (isset($variant['max_cores']) && $cores > (int) $variant['max_cores']) {
+                continue;
+            }
+
+            $score = 0;
+            if (isset($variant['model']) && $machine_model && $variant['model'] === $machine_model) {
+                $score += 4;
+            }
+            if ($variant_cpu && $cpu_key && $variant_cpu === $cpu_key) {
+                $score += 2;
+            }
+            if (($cores !== null) && (isset($variant['min_cores']) || isset($variant['max_cores']))) {
+                $score += 1;
+            }
+
+            if ($best === null || $score > $best['score']) {
+                $best = ['score' => $score, 'wattage' => (int) $variant['required_wattage']];
+            }
+        }
+
+        return $best ? $best['wattage'] : null;
+    }
+    
+    const ADAPTER_SUFFICIENT = 0;
+    const ADAPTER_UNDERPOWERED = 1;
+    const ADAPTER_REDUCED = 2;
+    const ADAPTER_SLACK_WATTS = 6;
+    const ADAPTER_REDUCED_SLACK_WATTS = 10;
+    const ADAPTER_SUFFICIENT_RATIO = 0.90;
+    const ADAPTER_REDUCED_RATIO = 0.65;
+
+    /**
+     * Grade connected adapter vs included/rated wattage.
+     *
+     * Sufficient: within 6W of required, or at least 90% (covers 61/67/70 and 87/96).
+     * Reduced: current+10W is at least 65% of required (e.g. 96W on a 140W 16-inch).
+     * Underpowered: current+10W is below 65%.
+     * Null: no connected adapter wattage (or no required) — not graded.
+     *
+     * @return int|null ADAPTER_SUFFICIENT|ADAPTER_UNDERPOWERED|ADAPTER_REDUCED|null
+     */
+    public static function adapter_adequacy($wattage, $required_wattage)
+    {
+        $actual = (int) $wattage;
+        $required = (int) $required_wattage;
+        if ($actual <= 0 || $required <= 0) {
+            return null;
+        }
+
+        $deficit = $required - $actual;
+        $ratio = $actual / $required;
+        if ($deficit <= self::ADAPTER_SLACK_WATTS || $ratio >= self::ADAPTER_SUFFICIENT_RATIO) {
+            return self::ADAPTER_SUFFICIENT;
+        }
+        if (($actual + self::ADAPTER_REDUCED_SLACK_WATTS) / $required >= self::ADAPTER_REDUCED_RATIO) {
+            return self::ADAPTER_REDUCED;
+        }
+
+        return self::ADAPTER_UNDERPOWERED;
+    }
+
+    /**
+     * Calculate and set underpowered status based on wattage vs required wattage.
+     * Unplugged / unknown stays 0 in DB (PDO-safe); widget/listing require wattage > 0.
+     */
+    private function _calculate_underpowered()
+    {
+        $grade = self::adapter_adequacy($this->wattage, $this->required_wattage);
+        $this->underpowered = ($grade === null) ? 0 : $grade;
     }
 }
