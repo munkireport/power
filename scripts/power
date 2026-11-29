@@ -9,14 +9,54 @@ import re
 import platform
 import datetime
 
+def _as_int(value):
+    try:
+        if value is None or isinstance(value, bool):
+            return None
+        return int(value)
+    except (TypeError, ValueError):
+        return None
+
+def apply_nested_battery_capacities(batteryinfo, batteryxml):
+    '''macOS 27+ moved mAh into BatteryData and left 0-100 percentages at top level.'''
+    bd = batteryxml.get('BatteryData')
+    if not isinstance(bd, dict):
+        bd = {}
+
+    design = _as_int(batteryinfo.get('DesignCapacity'))
+    nested_design = _as_int(bd.get('DesignCapacity'))
+    if (design is None or design <= 0) and nested_design and nested_design > 0:
+        batteryinfo['DesignCapacity'] = nested_design
+
+    maxcap = _as_int(batteryinfo.get('MaxCapacity'))
+    raw_max = _as_int(batteryxml.get('AppleRawMaxCapacity'))
+    nested_max = _as_int(bd.get('FullChargeCapacity'))
+    if nested_max is None or nested_max <= 0:
+        nested_max = _as_int(bd.get('NominalChargeCapacity'))
+    if raw_max is not None and raw_max > 100:
+        batteryinfo['MaxCapacity'] = raw_max
+    elif nested_max is not None and nested_max > 100 and (maxcap is None or maxcap <= 100):
+        batteryinfo['MaxCapacity'] = nested_max
+
+    curcap = _as_int(batteryinfo.get('CurrentCapacity'))
+    raw_cur = _as_int(batteryxml.get('AppleRawCurrentCapacity'))
+    remain = _as_int(bd.get('RemainingCapacity'))
+    if raw_cur is not None and raw_cur > 100:
+        batteryinfo['CurrentCapacity'] = raw_cur
+    elif remain is not None and remain >= 0 and (curcap is None or curcap <= 100):
+        batteryinfo['CurrentCapacity'] = remain
+
+    return batteryinfo
+
 def get_battery_profiler():
     '''Uses system profiler to get power info for this machine.'''
     cmd = ['/usr/sbin/system_profiler', 'SPPowerDataType', '-xml']
     output = subprocess.check_output(cmd)
     try:
-        plist = plistlib.readPlistFromString(output)
-    except AttributeError as e:
+        # tested with python 3.12.1
         plist = plistlib.loads(output)
+    except Exception:
+        return {}
 
     # system_profiler xml is an array
     sp_dict = plist[0]
@@ -118,10 +158,8 @@ def get_battery_stats():
         output = remove_non_xml(subprocess.check_output(cmd))
 
         try:
-            try:
-                plist = plistlib.readPlistFromString(output)
-            except AttributeError as e:
-                plist = plistlib.loads(output)
+            # tested with python 3.12.1
+            plist = plistlib.loads(output)
             batteryxml = plist[0]
 
             cpu_arch = os.uname()[3].lower()
@@ -211,6 +249,7 @@ def get_battery_stats():
                         batteryinfo['charging_voltage'] = format((float(batteryxml[item]['ChargingVoltage'])/1000),'.3f')
                     if 'Description' in batteryxml[item]:
                         batteryinfo['adapter_description'] = batteryxml[item]['Description']
+            apply_nested_battery_capacities(batteryinfo, batteryxml)
             return batteryinfo
         except:
             return get_battery_profiler()
@@ -418,7 +457,7 @@ def get_pmset_general():
             powerinfo['lessbright'] = re.sub('[^0-9]','', item.strip())
         elif " sleep" in item:
             try:
-                powerinfo['sleep_prevented_by'] = re.search('\\(.*\\)', item).group(0).replace("(sleep prevented by ", "").replace(")", "").strip()
+                powerinfo['sleep_prevented_by'] = re.search(r'\(.*\)', item).group(0).replace("(sleep prevented by ", "").replace(")", "").strip()
             except:
                 powerinfo['sleep_prevented_by_error'] = ""
             powerinfo['sleep'] = (re.sub('[^0-9]','', re.sub(r'\(.+?\)', '', item))).strip()
@@ -490,7 +529,62 @@ def process_manufacture_date(serial):
 
         return packed_date
     except:
-        return ""
+        # Try alternative method for newer Macs (mac15,x, mac16,x)
+        try:
+            # Extract the manufacture date using a different approach
+            # First get the hex value of ManufactureDate
+            cmd1 = ["ioreg", "-l", "-n", "AppleSmartBattery", "-r"]
+            output = subprocess.check_output(cmd1)
+            
+            # Find the ManufactureDate line
+            for line in output.decode("utf-8", errors="ignore").split("\n"):
+                if "ManufactureDate" in line:
+                    # Extract the hex value
+                    hex_value = re.search(r'"ManufactureDate" = (0x[0-9a-fA-F]+)', line)
+                    if hex_value:
+                        # Convert hex to int
+                        int_value = int(hex_value.group(1), 16)
+                        
+                        # For newer Macs, we need to:
+                        # 1. Convert to little-endian format (reverse bytes)
+                        # 2. Add 19920000 to get the actual date
+                        
+                        # First, convert to hex string
+                        hex_str = format(int_value, 'x')
+                        
+                        # Ensure even length
+                        if len(hex_str) % 2 != 0:
+                            hex_str = '0' + hex_str
+                        
+                        # Convert to bytes and reverse
+                        byte_pairs = [hex_str[i:i+2] for i in range(0, len(hex_str), 2)]
+                        reversed_bytes = ''.join(byte_pairs[::-1])
+                        
+                        # Convert back to int
+                        reversed_int = int(reversed_bytes, 16)
+                        
+                        # Add 19920000 to get the date in YYYYMMDD format
+                        date_int = reversed_int + 19920000
+                        manufacture_date_str = str(date_int)
+                        
+                        if manufacture_date_str.isdigit() and len(manufacture_date_str) == 8:
+                            # Convert YYYYMMDD to the binary format expected by MunkiReport
+                            year = int(manufacture_date_str[:4])
+                            month = int(manufacture_date_str[4:6])
+                            day = int(manufacture_date_str[6:8])
+                            
+                            # Convert to the binary format as done above
+                            binary_date_day = '{0:05b}'.format(day)
+                            binary_date_month = '{0:04b}'.format(month)
+                            binary_date_year = '{0:07b}'.format(year - 1980)
+                            binary_full_date = binary_date_year + binary_date_month + binary_date_day
+                            packed_date = int(binary_full_date, 2)
+                            
+                            return packed_date
+            # No valid manufacture date found in ioreg output
+            return ""
+        except:
+            return ""
 
 def remove_all(substr, str):
     return str.replace(substr, "")
@@ -539,13 +633,11 @@ def main():
         info = get_pmset_adapter(info)
 
     # Write power results to cache file
+    # tested with python 3.12.1
     cachedir = '%s/cache' % os.path.dirname(os.path.realpath(__file__))
     output_plist = os.path.join(cachedir, 'powerinfo.plist')
-    try:
-        plistlib.writePlist(info, output_plist)
-    except:
-        with open(output_plist, 'wb') as fp:
-            plistlib.dump(info, fp, fmt=plistlib.FMT_XML)
+    with open(output_plist, 'wb') as fp:
+        plistlib.dump(info, fp, fmt=plistlib.FMT_XML)
 
 if __name__ == "__main__":
     main()
