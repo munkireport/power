@@ -1,0 +1,22 @@
+type: button
+widget_id: power-battery-health-widget
+api_url: /module/power/get_stats
+i18n_title: power.widget.health.title
+listing_link: /show/listing/power/batteries
+icon: fa-medkit
+i18n_tooltip: power.tooltips.battery_health
+buttons:
+  - label: danger
+    class: btn-danger
+    i18n_label: power.widget.health.danger
+    search_component: "max_percent < 80%"
+  - label: warning
+    class: btn-warning
+    i18n_label: power.widget.health.warning
+    search_component: "80% max_percent 89%"
+  - label: success
+    class: btn-success
+    i18n_label: power.widget.health.success
+    search_component: "max_percent > 89%"
+
+

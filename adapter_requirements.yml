@@ -1,0 +1,446 @@
+# Mapping of marketing model names to required adapter wattage.
+# Keys MUST match `machine.machine_desc` values (marketing names),
+# e.g., 'MacBook Pro (14-inch, 2021)'.
+#
+# required_wattage is Apple's included/rated adapter (fast charge where
+# applicable), not the minimum that will still charge. Adequacy vs the
+# connected brick is graded in Power_model::adapter_adequacy().
+#
+# Laptops only — desktops (iMac, Mac mini, Mac Studio, Mac Pro) are omitted
+# because this value is for the battery-tab adapter check, not a PSU rating.
+#
+# Lookup prefers machine_model so SKUs that share a marketing name can differ
+# (e.g. 14-inch 2024 M4 70W vs M4 Pro 12-core 70W vs M4 Pro 14-core / Max 96W).
+# Pro core-splits use variants with min_cores/max_cores (= machine.number_processors).
+# Sources: Apple tech specs + https://support.apple.com/en-gb/109509
+# Organized chronologically by release date (oldest first)
+
+# 2014 Intel Models
+'MacBook Air (11-inch, Early 2014)':
+  required_wattage: 45
+  machine_model: MacBookAir6,1
+
+'MacBook Air (13-inch, Early 2014)':
+  required_wattage: 45
+  machine_model: MacBookAir6,2
+
+'MacBook Pro (Retina, 13-inch, Mid 2014)':
+  required_wattage: 60
+  machine_model: MacBookPro11,1
+
+'MacBook Pro (Retina, 15-inch, Mid 2014)':
+  required_wattage: 85
+  machine_models:
+    - MacBookPro11,2
+    - MacBookPro11,3
+
+# 2015 Intel Models
+'MacBook (Retina, 12-inch, Early 2015)':
+  required_wattage: 29
+  machine_model: MacBook8,1
+
+'MacBook Air (11-inch, Early 2015)':
+  required_wattage: 45
+  machine_model: MacBookAir7,1
+
+'MacBook Air (13-inch, Early 2015)':
+  required_wattage: 45
+  machine_model: MacBookAir7,2
+
+'MacBook Pro (Retina, 13-inch, Early 2015)':
+  required_wattage: 60
+  machine_model: MacBookPro12,1
+
+'MacBook Pro (Retina, 15-inch, Mid 2015)':
+  required_wattage: 85
+  machine_models:
+    - MacBookPro11,4
+    - MacBookPro11,5
+
+# 2016 Intel Models
+'MacBook (Retina, 12-inch, Early 2016)':
+  required_wattage: 29
+  machine_model: MacBook9,1
+
+'MacBook Pro (13-inch, 2016, Two Thunderbolt 3 Ports)':
+  required_wattage: 61
+  machine_model: MacBookPro13,1
+
+'MacBook Pro (13-inch, 2016, Four Thunderbolt 3 Ports)':
+  required_wattage: 61
+  machine_model: MacBookPro13,2
+
+'MacBook Pro (15-inch, 2016)':
+  required_wattage: 87
+  machine_model: MacBookPro13,3
+
+# 2017 Intel Models
+'MacBook (Retina, 12-inch, 2017)':
+  required_wattage: 29
+  machine_model: MacBook10,1
+
+'MacBook Air (13-inch, 2017)':
+  required_wattage: 45
+  machine_model: MacBookAir7,2
+
+'MacBook Pro (13-inch, 2017, Two Thunderbolt 3 Ports)':
+  required_wattage: 61
+  machine_model: MacBookPro14,1
+
+'MacBook Pro (13-inch, 2017, Four Thunderbolt 3 Ports)':
+  required_wattage: 61
+  machine_model: MacBookPro14,2
+
+'MacBook Pro (15-inch, 2017)':
+  required_wattage: 87
+  machine_model: MacBookPro14,3
+
+# 2018 Intel Models
+'MacBook Air (Retina, 13-inch, 2018)':
+  required_wattage: 30
+  machine_model: MacBookAir8,1
+
+'MacBook Pro (13-inch, 2018, Four Thunderbolt 3 Ports)':
+  required_wattage: 61
+  machine_model: MacBookPro15,2
+
+'MacBook Pro (15-inch, 2018)':
+  required_wattage: 87
+  machine_models:
+    - MacBookPro15,1
+    - MacBookPro15,3
+
+# 2019 Intel Models
+'MacBook Air (Retina, 13-inch, 2019)':
+  required_wattage: 30
+  machine_model: MacBookAir8,2
+
+'MacBook Pro (13-inch, 2019, Two Thunderbolt 3 Ports)':
+  required_wattage: 61
+  machine_model: MacBookPro15,4
+
+'MacBook Pro (13-inch, 2019, Four Thunderbolt 3 Ports)':
+  required_wattage: 61
+  machine_model: MacBookPro15,2
+
+'MacBook Pro (15-inch, 2019)':
+  required_wattage: 87
+  machine_models:
+    - MacBookPro15,1
+    - MacBookPro15,3
+
+'MacBook Pro (16-inch, 2019)':
+  required_wattage: 96
+  machine_models:
+    - MacBookPro16,1
+    - MacBookPro16,4
+
+# 2020 Intel Models
+'MacBook Air (Retina, 13-inch, 2020)':
+  required_wattage: 30
+  machine_model: MacBookAir9,1
+
+'MacBook Pro (13-inch, 2020, Two Thunderbolt 3 Ports)':
+  required_wattage: 61
+  machine_model: MacBookPro16,2
+
+'MacBook Pro (13-inch, 2020, Four Thunderbolt 3 Ports)':
+  required_wattage: 61
+  machine_model: MacBookPro16,3
+
+# Apple Silicon
+
+# 2020 M1
+'MacBook Air (M1, 2020)':
+  required_wattage: 30
+  machine_model: MacBookAir10,1
+
+'MacBook Pro (13-inch, M1, 2020)':
+  required_wattage: 61
+  machine_model: MacBookPro17,1
+
+# 2021 M1
+'MacBook Pro (14-inch, 2021)':
+  required_wattage: 67
+  machine_models:
+    - MacBookPro18,3
+    - MacBookPro18,4
+  variants:
+    - model: MacBookPro18,3
+      cpu: M1 Pro
+      max_cores: 8
+      required_wattage: 67
+    - model: MacBookPro18,3
+      cpu: M1 Pro
+      min_cores: 10
+      required_wattage: 96
+    - model: MacBookPro18,4
+      cpu: M1 Max
+      required_wattage: 96
+
+'MacBook Pro (16-inch, 2021)':
+  required_wattage: 140
+  machine_models:
+    - MacBookPro18,1
+    - MacBookPro18,2
+
+# 2022 M2
+'MacBook Air (M2, 2022)':
+  required_wattage: 30
+  machine_model: Mac14,2
+
+'MacBook Air (13-inch, M2, 2022)':
+  required_wattage: 30
+  machine_model: Mac14,2
+
+'MacBook Pro (13-inch, M2, 2022)':
+  required_wattage: 67
+  machine_model: Mac14,7
+
+# 2023 M2
+'MacBook Air (15-inch, M2, 2023)':
+  required_wattage: 35
+  machine_model: Mac14,15
+
+'MacBook Pro (14-inch, 2023)':
+  required_wattage: 67
+  machine_models:
+    - Mac14,9
+    - Mac14,5
+  variants:
+    - model: Mac14,9
+      cpu: M2 Pro
+      max_cores: 10
+      required_wattage: 67
+    - model: Mac14,9
+      cpu: M2 Pro
+      min_cores: 12
+      required_wattage: 96
+    - model: Mac14,5
+      cpu: M2 Max
+      required_wattage: 96
+
+'MacBook Pro (16-inch, 2023)':
+  required_wattage: 140
+  machine_models:
+    - Mac14,10
+    - Mac14,6
+
+# 2023 M3 (Nov)
+'MacBook Pro (14-inch, Nov 2023)':
+  required_wattage: 70
+  machine_models:
+    - Mac15,3
+    - Mac15,6
+    - Mac15,8
+    - Mac15,10
+  variants:
+    - model: Mac15,3
+      cpu: M3
+      required_wattage: 70
+    - model: Mac15,6
+      cpu: M3 Pro
+      max_cores: 11
+      required_wattage: 70
+    - model: Mac15,6
+      cpu: M3 Pro
+      min_cores: 12
+      required_wattage: 96
+    - model: Mac15,8
+      cpu: M3 Max
+      required_wattage: 96
+    - model: Mac15,10
+      cpu: M3 Max
+      required_wattage: 96
+
+'MacBook Pro (14-inch, M3, 2023)':
+  required_wattage: 70
+  machine_model: Mac15,3
+
+'MacBook Pro (14-inch, M3 Pro or M3 Max, Nov 2023)':
+  required_wattage: 96
+  machine_models:
+    - Mac15,6
+    - Mac15,8
+    - Mac15,10
+  variants:
+    - model: Mac15,6
+      cpu: M3 Pro
+      max_cores: 11
+      required_wattage: 70
+    - model: Mac15,6
+      cpu: M3 Pro
+      min_cores: 12
+      required_wattage: 96
+    - model: Mac15,8
+      cpu: M3 Max
+      required_wattage: 96
+    - model: Mac15,10
+      cpu: M3 Max
+      required_wattage: 96
+
+'MacBook Pro (16-inch, Nov 2023)':
+  required_wattage: 140
+  machine_models:
+    - Mac15,7
+    - Mac15,9
+    - Mac15,11
+
+'MacBook Pro (16-inch, M3 Pro or M3 Max, Nov 2023)':
+  required_wattage: 140
+  machine_models:
+    - Mac15,7
+    - Mac15,9
+    - Mac15,11
+
+# 2024 M3 Air / M4
+'MacBook Air (13-inch, M3, 2024)':
+  required_wattage: 30
+  machine_model: Mac15,12
+
+'MacBook Air (15-inch, M3, 2024)':
+  required_wattage: 35
+  machine_model: Mac15,13
+
+'MacBook Pro (14-inch, 2024)':
+  required_wattage: 70
+  machine_models:
+    - Mac16,1
+    - Mac16,6
+    - Mac16,8
+  variants:
+    - model: Mac16,1
+      cpu: M4
+      required_wattage: 70
+    - model: Mac16,6
+      cpu: M4 Pro
+      max_cores: 12
+      required_wattage: 70
+    - model: Mac16,6
+      cpu: M4 Pro
+      min_cores: 14
+      required_wattage: 96
+    - model: Mac16,8
+      cpu: M4 Max
+      required_wattage: 96
+
+'MacBook Pro (14-inch, M4 Pro or M4 Max, 2024)':
+  required_wattage: 96
+  machine_models:
+    - Mac16,6
+    - Mac16,8
+  variants:
+    - model: Mac16,6
+      cpu: M4 Pro
+      max_cores: 12
+      required_wattage: 70
+    - model: Mac16,6
+      cpu: M4 Pro
+      min_cores: 14
+      required_wattage: 96
+    - model: Mac16,8
+      cpu: M4 Max
+      required_wattage: 96
+
+'MacBook Pro (16-inch, 2024)':
+  required_wattage: 140
+  machine_models:
+    - Mac16,5
+    - Mac16,7
+
+# 2025 M4 Air / M5 14-inch
+'MacBook Air (13-inch, M4, 2025)':
+  required_wattage: 30
+  machine_model: Mac16,12
+
+'MacBook Air (15-inch, M4, 2025)':
+  required_wattage: 35
+  machine_model: Mac16,13
+
+'MacBook Pro (14-inch, M5)':
+  required_wattage: 70
+  machine_model: Mac17,2
+
+'MacBook Pro (14-inch, 2025)':
+  required_wattage: 70
+  machine_models:
+    - Mac17,2
+    - Mac17,7
+    - Mac17,9
+  variants:
+    - model: Mac17,2
+      cpu: M5
+      required_wattage: 70
+    - model: Mac17,7
+      cpu: M5 Pro
+      max_cores: 15
+      required_wattage: 70
+    - model: Mac17,7
+      cpu: M5 Pro
+      min_cores: 18
+      required_wattage: 96
+    - model: Mac17,9
+      cpu: M5 Max
+      required_wattage: 96
+
+# 2026 M5 / Neo
+'MacBook Pro (14-inch, M5 Pro or M5 Max)':
+  required_wattage: 96
+  machine_models:
+    - Mac17,7
+    - Mac17,9
+  variants:
+    - model: Mac17,7
+      cpu: M5 Pro
+      max_cores: 15
+      required_wattage: 70
+    - model: Mac17,7
+      cpu: M5 Pro
+      min_cores: 18
+      required_wattage: 96
+    - model: Mac17,9
+      cpu: M5 Max
+      required_wattage: 96
+
+'MacBook Pro (16-inch, M5 Pro or M5 Max)':
+  required_wattage: 140
+  machine_models:
+    - Mac17,6
+    - Mac17,8
+
+'MacBook Pro (16-inch, M5 Pro)':
+  required_wattage: 140
+  machine_model: Mac17,6
+
+'MacBook Pro (16-inch, M5 Max)':
+  required_wattage: 140
+  machine_model: Mac17,8
+
+'MacBook Pro (14-inch, M5 Pro)':
+  required_wattage: 70
+  machine_model: Mac17,7
+  variants:
+    - model: Mac17,7
+      cpu: M5 Pro
+      max_cores: 15
+      required_wattage: 70
+    - model: Mac17,7
+      cpu: M5 Pro
+      min_cores: 18
+      required_wattage: 96
+
+'MacBook Pro (14-inch, M5 Max)':
+  required_wattage: 96
+  machine_model: Mac17,9
+
+'MacBook Air (13-inch, M5)':
+  required_wattage: 30
+  machine_model: Mac17,3
+
+'MacBook Air (15-inch, M5)':
+  required_wattage: 35
+  machine_model: Mac17,4
+
+'MacBook Neo':
+  required_wattage: 20
+  machine_model: Mac17,5

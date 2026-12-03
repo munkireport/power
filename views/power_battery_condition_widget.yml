@@ -1,0 +1,38 @@
+type: button
+widget_id: power-battery-condition-widget
+api_url: /module/power/conditions
+i18n_title: power.widget.title
+listing_link: /show/listing/power/batteries
+icon: fa-flash
+i18n_tooltip: power.tooltips.battery_condition
+buttons:
+  - label: poor
+    class: btn-danger
+    i18n_label: power.widget.now
+    search_component: Poor
+    hide_when_zero: true
+  - label: service
+    class: btn-danger
+    i18n_label: power.widget.service
+    # OR: normalized Service Battery→Service, plus unnormalized Check Battery
+    search_component: 'Service "Check Battery"'
+    hide_when_zero: true
+  - label: fair
+    class: btn-warning
+    i18n_label: power.widget.soon
+    search_component: Fair
+    hide_when_zero: true
+  - label: good
+    class: btn-success
+    i18n_label: power.widget.normal
+    search_component: Good
+    hide_when_zero: true
+  - label: missing
+    class: btn-info
+    i18n_label: power.widget.nobattery
+    # Phrase-quote so "No Battery" is not OR-split
+    search_component: '"No Battery"'
+    hide_when_zero: true
+
+
+

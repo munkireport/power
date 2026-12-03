@@ -4,6 +4,7 @@
     <div class="row">
         <div class="col-lg-12">
             <h3><span data-i18n="power.battery_report"></span> <span id="total-count" class='label label-primary'>…</span></h3>
+            
             <table class="table table-striped table-condensed table-bordered">
                 <thead>
                     <tr>
@@ -27,13 +28,15 @@
                         ?>
                         <th data-i18n="power.listing.manufactured" data-colname='power.manufacture_date'></th>
                         <th data-i18n="power.wattage" data-colname='power.wattage'></th>
+                        <th data-i18n="power.required_adapter_wattage" data-colname='power.required_wattage' data-searchable="true" data-sortable="true"></th>
+                        <th data-i18n="power.adapter_adequacy" data-colname='power.underpowered' data-searchable="true" data-sortable="true"></th>
                         <th data-i18n="model" data-colname='machine.machine_model'></th>
                         <th data-i18n="listing.checkin" data-sort="desc" data-colname='reportdata.timestamp'></th>
                     </tr>
                 </thead>
                 <tbody>
                     <tr>
-                        <td data-i18n="listing.loading" colspan="15" class="dataTables_empty"></td>
+                        <td data-i18n="listing.loading" colspan="17" class="dataTables_empty"></td>
                     </tr>
                 </tbody>
             </table>
@@ -43,10 +46,105 @@
 
 <script type="text/javascript">
 
+    function tipProgressBarHtml(widthPercent, barClass, label) {
+        return '<div class="progress">' + '<div class="progress-bar ' + barClass + '" role="progressbar" 'style="width: ' + widthPercent + '%;">' + label + '</div>' + '</div>';
+    }
+
+    // 0 sufficient, 1 underpowered, 2 reduced; null = unplugged / unknown
+    // (6W slack or >= 90%; reduced if current+10W >= 65%)
+    var adapterAdequacy = function(actual, required){
+        actual = parseInt(actual, 10) || 0;
+        required = parseInt(required, 10) || 0;
+        if (actual <= 0 || required <= 0) {
+            return null;
+        }
+        var deficit = required - actual;
+        var ratio = actual / required;
+        if (deficit <= 6 || ratio >= 0.90) {
+            return 0;
+        }
+        if ((actual + 10) / required >= 0.65) {
+            return 2;
+        }
+        return 1;
+    }
+
+    // Filters for Power module
+    var wattageFilter = function(colNumber, d){
+        // Look for 'watts' or 'watt' keyword
+        if(d.search.value.match(/(\d+)\s*watts?$/i))
+        {
+            // Extract the number from the search value (e.g., "45 watts" -> "45")
+            var wattValue = d.search.value.replace(/(\d+)\s*watts?$/i, '$1');
+            
+            // Add column specific search for the wattage column
+            d.columns[colNumber].search.value = '= ' + wattValue;
+            
+            // Clear global search
+            d.search.value = '';
+        }
+        
+        // Look for ranges like "40-60 watts"
+        if(d.search.value.match(/(\d+)\s*-\s*(\d+)\s*watts?$/i))
+        {
+            // Extract the range values
+            var matches = d.search.value.match(/(\d+)\s*-\s*(\d+)\s*watts?$/i);
+            var minWatt = matches[1];
+            var maxWatt = matches[2];
+            
+            // Add column specific search for range
+            d.columns[colNumber].search.value = ' BETWEEN ' + minWatt + ' AND ' + maxWatt;
+            
+            // Clear global search
+            d.search.value = '';
+        }
+        
+        // Look for comparison operators like "> 60 watts", "< 45 watts", etc.
+        if(d.search.value.match(/([<>=])\s*(\d+)\s*watts?$/i))
+        {
+            // Extract the operator and value
+            var matches = d.search.value.match(/([<>=])\s*(\d+)\s*watts?$/i);
+            var operator = matches[1];
+            var wattValue = matches[2];
+            
+            // Add column specific search with operator
+            d.columns[colNumber].search.value = operator + ' ' + wattValue;
+            
+            // Clear global search
+            d.search.value = '';
+        }
+
+        // Map widget hash tokens to a single column search (Tablequery ORs
+        // separate column filters, so required_wattage must AND here).
+        if(d.search.value.match(/^underpowered_reduced$/)){
+            for (var i = 0; i < d.columns.length; i++){
+                if (d.columns[i].name === 'power.underpowered'){
+                    d.columns[i].search.value = '= 2 AND power.required_wattage > 0 AND power.wattage > 0';
+                }
+            }
+            d.search.value = '';
+        } else if(d.search.value.match(/^underpowered(_yes)?$/)){
+            for (var i = 0; i < d.columns.length; i++){
+                if (d.columns[i].name === 'power.underpowered'){
+                    d.columns[i].search.value = '= 1 AND power.required_wattage > 0 AND power.wattage > 0';
+                }
+            }
+            d.search.value = '';
+        } else if(d.search.value.match(/^underpowered_no$/)){
+            for (var i = 0; i < d.columns.length; i++){
+                if (d.columns[i].name === 'power.underpowered'){
+                    d.columns[i].search.value = '= 0 AND power.required_wattage > 0 AND power.wattage > 0';
+                }
+            }
+            d.search.value = '';
+        }
+    }
+
     $(document).on('appUpdate', function(e){
 
-        var oTable = $('.table').DataTable();
-        oTable.ajax.reload();
+        if ($.fn.dataTable.isDataTable('.table')) {
+            $('.table').DataTable().ajax.reload();
+        }
         return;
 
     });
@@ -75,6 +173,10 @@
             col++
         });
 
+        if ($.fn.dataTable.isDataTable('.table')) {
+            return;
+        }
+
         oTable = $('.table').dataTable( {
             ajax: {
                 url: appUrl + '/datatables/data',
@@ -100,6 +202,8 @@
                         d.search.value = '';
                     }
 
+                    // Apply the wattage filter (column 12) and map underpowered tokens
+                    wattageFilter(12, d);
                 }
             },
             dom: mr.dt.buttonDom,
@@ -142,7 +246,7 @@
                 var max_percent=$('td:eq(6)', nRow).text();
                 if (max_percent != "" && (max_percent)) {
                     var cls = max_percent > 89 ? 'success' : (max_percent > 79 ? 'warning' : 'danger');
-                    $('td:eq(6)', nRow).html('<div class="progress"><div class="progress-bar progress-bar-'+cls+'" style="width: '+max_percent+'%;">'+max_percent+'%</div></div>');
+                    $('td:eq(6)', nRow).html(tipProgressBarHtml(max_percent, 'progress-bar-'+cls, max_percent+'%'));
                 } else {
                     $('td:eq(6)', nRow).text('');
                 }
@@ -173,11 +277,11 @@
                     $('td:eq(8)', nRow).text('');
                 }
 
-                // Format percentage
+                // Format percentage (charge level: ≥50 ok, ≥20 warn, <20 danger)
                 var charge=$('td:eq(9)', nRow).text();
                 if (charge != "" && (charge)) {
-                    var cls = charge > 89 ? 'success' : (charge > 79 ? 'warning' : 'danger');
-                    $('td:eq(9)', nRow).html('<div class="progress"><div class="progress-bar progress-bar-'+cls+'" style="width: '+charge+'%;">'+charge+'%</div></div>');
+                    var cls = charge >= 50 ? 'success' : (charge >= 20 ? 'warning' : 'danger');
+                    $('td:eq(9)', nRow).html(tipProgressBarHtml(charge, 'progress-bar-'+cls, charge+'%'));
                 } else {
                     $('td:eq(9)', nRow).text('');
                 }
@@ -237,20 +341,74 @@
                     $('td:eq(12)', nRow).text('');
                 }
 
+                // Format required wattage (simple)
+                var required_wattage=$('td:eq(13)', nRow).text();
+                if (required_wattage != "" && (required_wattage)) {
+                    var wattage_text = required_wattage+" "+i18n.t('power.watts');
+                    $('td:eq(13)', nRow).html(wattage_text);
+                } else {
+                    $('td:eq(13)', nRow).text('');
+                }
+
+                // Adapter adequacy: 0 sufficient, 1 underpowered, 2 reduced; blank if unplugged
+                var underpowered_val = $('td:eq(14)', nRow).text();
+                var actualW = parseInt($('td:eq(12)', nRow).text()) || 0;
+                var reqW = parseInt($('td:eq(13)', nRow).text()) || 0;
+                var status = adapterAdequacy(actualW, reqW);
+                if (status === null && underpowered_val !== '' && actualW > 0 && reqW > 0) {
+                    status = parseInt(underpowered_val, 10);
+                    if (isNaN(status)) { status = null; }
+                }
+                if (status === 0) {
+                    $('td:eq(14)', nRow).html('<span class="label label-success">'+i18n.t('power.sufficient')+'</span>');
+                } else if (status === 1) {
+                    $('td:eq(14)', nRow).html('<span class="label label-danger">'+i18n.t('power.underpowered')+'</span>');
+                } else if (status === 2) {
+                    $('td:eq(14)', nRow).html('<span class="label label-warning">'+i18n.t('power.reduced')+'</span>');
+                } else {
+                    $('td:eq(14)', nRow).text('');
+                }
+
+                // Format machine model
+                var model=$('td:eq(15)', nRow).text();
+                if (model != "" && (model)) {
+                    $('td:eq(15)', nRow).text(model);
+                } else {
+                    $('td:eq(15)', nRow).text('');
+                }
+
                 // Format Check-In timestamp
-                var checkin = parseInt($('td:eq(14)', nRow).text());
-                var date = new Date(checkin * 1000);
-                $('td:eq(14)', nRow).html('<span title="'+moment(date).format('llll')+'">'+moment(date).fromNow()+'</span>');
+                var checkin = $('td:eq(16)', nRow).text();
+                if (checkin != "" && (checkin)) {
+                    // Try to parse as Unix timestamp first
+                    var timestamp = parseInt(checkin);
+                    if (!isNaN(timestamp) && timestamp > 1000000000) {
+                        // Unix timestamp (seconds since epoch)
+                        var date = new Date(timestamp * 1000);
+                        $('td:eq(16)', nRow).html('<span title="'+moment(date).format('llll')+'">'+moment(date).fromNow()+'</span>');
+                    } else {
+                        // Try to parse as ISO date string
+                        var date = moment(checkin);
+                        if (date.isValid()) {
+                            $('td:eq(16)', nRow).html('<span title="'+date.format('llll')+'">'+date.fromNow()+'</span>');
+                        } else {
+                            // Fallback to raw display
+                            $('td:eq(16)', nRow).text(checkin);
+                        }
+                    }
+                } else {
+                    $('td:eq(16)', nRow).text('');
+                }
             }
         });
 
-        // Use hash as search query
+        // Use hash as search query (widget search_component → wattageFilter)
         if(window.location.hash.substring(1))
         {
-            oTable.fnFilter( decodeURIComponent(window.location.hash.substring(1)) );
+            oTable.fnFilter(decodeURIComponent(window.location.hash.substring(1)));
         }
-
-    } );
+        
+    });
 </script>
 
 <?php $this->view('partials/foot')?>
