@@ -109,3 +109,5 @@ Table Schema
 * min_pack_voltage - VARCHAR(255) - Battery minimum voltage
 * max_temperature - VARCHAR(255) - Battery maximum temperature
 * min_temperature - VARCHAR(255) - Battery minimum temperature
+* required_wattage - INT(11) - Required adapter wattage
+* underpowered - BOOLEAN - Adapter underpowered for this Mac
