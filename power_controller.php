@@ -44,13 +44,7 @@ class Power_controller extends Module_controller
      **/
     public function get_stats()
     {
-        // Require authorization
-        if (! $this->authorized()) {
-            jsonView(['error' => 'Not authorized'], 401);
-            return;
-        }
-
-        // Buckets: danger <80, warning 80–89, success ≥90 (matches widget search_component)
+// Buckets: danger <80, warning 80–89, success ≥90 (matches widget search_component)
         $sql = "SELECT COUNT(CASE WHEN max_percent > 89 THEN 1 END) AS success,
                         COUNT(CASE WHEN max_percent BETWEEN 80 AND 89 THEN 1 END) AS warning,
                         COUNT(CASE WHEN max_percent BETWEEN 0 AND 79 THEN 1 END) AS danger
@@ -77,13 +71,7 @@ class Power_controller extends Module_controller
      **/
     public function conditions()
     {
-        // Require authorization
-        if (! $this->authorized()) {
-            jsonView(['error' => 'Not authorized'], 401);
-            return;
-        }
-
-        $sql = "SELECT COUNT(CASE WHEN `condition` = 'Normal' OR `condition` = 'Good' THEN 1 END) AS good,
+$sql = "SELECT COUNT(CASE WHEN `condition` = 'Normal' OR `condition` = 'Good' THEN 1 END) AS good,
                         COUNT(CASE WHEN `condition` IN ('Service Battery','ServiceBattery','Service','Check Battery','CheckBattery') THEN 1 END) AS service,
                         COUNT(CASE WHEN `condition` = 'Replace Soon' OR `condition` = 'ReplaceSoon' OR `condition` = 'Fair' THEN 1 END) AS fair,
                         COUNT(CASE WHEN `condition` = 'Replace Now' OR `condition` = 'ReplaceNow' OR `condition` = 'Poor' THEN 1 END) AS poor,
@@ -113,12 +101,7 @@ class Power_controller extends Module_controller
      **/
     public function get_wattage()
     {
-        if (! $this->authorized()) {
-            jsonView(['error' => 'Not authorized'], 401);
-            return;
-        }
-        
-        $sql = "SELECT COUNT(CASE WHEN wattage <> '' AND wattage IS NOT NULL THEN 1 END) AS count, wattage
+$sql = "SELECT COUNT(CASE WHEN wattage <> '' AND wattage IS NOT NULL THEN 1 END) AS count, wattage
                 FROM power
                 LEFT JOIN reportdata USING (serial_number)
                 ".get_machine_group_filter()."
@@ -140,12 +123,7 @@ class Power_controller extends Module_controller
      **/
     public function get_data($serial_number = '')
     {
-        if (! $this->authorized()) {
-            jsonView(['error' => 'Not authorized'], 401);
-            return;
-        }
-
-        $serial_number = preg_replace("/[^A-Za-z0-9_-]+/", '', $serial_number);
+$serial_number = preg_replace("/[^A-Za-z0-9_-]+/", '', $serial_number);
 
         if (empty($serial_number)) {
             jsonView(['error' => 'Invalid serial number'], 400);
@@ -206,12 +184,7 @@ class Power_controller extends Module_controller
      */
     public function get_underpowered_stats()
     {
-        if (! $this->authorized()) {
-            jsonView(['error' => 'Not authorized'], 401);
-            return;
-        }
-
-        $sql = "SELECT
+$sql = "SELECT
                     COUNT(CASE WHEN p.underpowered = 1 THEN 1 END) AS underpowered,
                     COUNT(CASE WHEN p.underpowered = 2 THEN 1 END) AS reduced,
                     COUNT(CASE WHEN p.underpowered = 0 THEN 1 END) AS sufficient
